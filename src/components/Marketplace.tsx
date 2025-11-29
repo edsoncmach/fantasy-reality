@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 type Participant = {
@@ -11,28 +11,62 @@ type Participant = {
     status: string
 }
 
+type SavedTeam = {
+    id: number
+    owner_name: string
+    total_points: number
+    slot1: number
+    slot2: number
+    slot3: number
+    slot4: number
+    slot5: number
+}
+
 export default function Marketplace({ players }: { players: Participant[] }) {
+    // Estados de criação
     const [myTeam, setMyTeam] = useState<Participant[]>([])
     const [budget, setBudget] = useState(1000)
     const [ownerName, setOwnerName] = useState('')
     const [isSaving, setIsSaving] = useState(false)
 
+    // Estados de visualização
+    const [existingTeam, setExistingTeam] = useState<SavedTeam | null>(null)
+    const [loadingTeam, setLoadingTeam] = useState(true)
+
+    // Verifica se já existe time salvo
+    useEffect(() => {
+        checkExistingTeam()
+    }, [])
+
+    async function checkExistingTeam() {
+        const savedId = localStorage.getItem('fantasy_team_id')
+
+        if (savedId) {
+            const { data } = await supabase
+                .from('user_teams')
+                .select('*')
+                .eq('id', savedId)
+                .single()
+
+            if (data) {
+                setExistingTeam(data)
+            }
+        }
+
+        setLoadingTeam(false)
+    }
+
     function togglePlayer(player: Participant) {
+        if (existingTeam) return
+
         const isSelected = myTeam.find((p) => p.id === player.id)
 
         if (isSelected) {
             setMyTeam(myTeam.filter((p) => p.id !== player.id))
             setBudget(budget + player.price)
         } else {
-            if (myTeam.length >= 5) {
-                alert('Seu time já está cheio (Máx 5)!')
-                return
-            }
-
-            if (budget < player.price) {
-                alert('Você não tem estalecas suficientes!')
-                return
-            }
+            if (myTeam.length >= 5) { alert('Time!'); return }
+            if (budget < player.price) { alert('Sem grana!'); return }
 
             setMyTeam([...myTeam, player])
             setBudget(budget - player.price)
@@ -40,14 +74,10 @@ export default function Marketplace({ players }: { players: Participant[] }) {
     }
 
     async function handleSaveTeam() {
-        if (!ownerName.trim()) {
-            alert('Digite o nome do seu time/dono!')
-            return
-        }
-
+        if (!ownerName.trim()) { alert('Digite o nome!'); return }
         setIsSaving(true)
 
-        const { error } = await supabase.from('user_teams').insert({
+        const { data, error } = await supabase.from('user_teams').insert({
             owner_name: ownerName,
             slot1: myTeam[0].id,
             slot2: myTeam[1].id,
@@ -55,83 +85,113 @@ export default function Marketplace({ players }: { players: Participant[] }) {
             slot4: myTeam[3].id,
             slot5: myTeam[4].id,
             total_points: 0
-        })
+        }).select().single()
 
         if (error) {
-            console.error(error)
-            alert('Erro ao salvar time. Veja o console.')
+            alert('Erro ao salvar.')
         } else {
-            alert('TIME ESCALADO COM SUCESSO! 🚀')
-            setMyTeam([])
-            setBudget(1000)
-            setOwnerName('')
+            localStorage.setItem('fantasy_team_id', data.id)
+            setExistingTeam(data)
+            alert('Time salvo! Agora compartilhe com a galera.')
         }
 
         setIsSaving(false)
     }
 
+    function shareOnWhatsapp() {
+        if (!existingTeam) return
+
+        const text = `Fala galera! Criei meu time "${existingTeam.owner_name}" no BBB Fantasy. Já estou com ${existingTeam.total_points} pontos! 🏆 Crie o seu também:`
+        const url = `https://wa.me/?text=${encodeURIComponent(text + ' ' + window.location.href)}`
+
+        window.open(url, '_blank')
+    }
+
+    if (loadingTeam) return <div className="text-center p-10 text-white">Carregando seu time...</div>
+
     return (
         <div className="max-w-4xl mx-auto pb-20">
 
-            <div className="sticky top-0 bg-gray-900/95 backdrop-blur border-b border-gray-700 p-4 mb-6 z-10 rounded-b-xl shadow-lg flex flex-col gap-4">
+            <div className="sticky top-0 bg-gray-900/95 backdrop-blur border-b border-gray-700 p-4 mb-6 z-10 rounded-b-xl shadow-lg">
 
-                <div className="flex justify-between items-center">
-                    <div>
-                        <h2 className="text-gray-400 text-xs uppercase tracking-wide">Patrimônio</h2>
-                        <p className="text-2xl font-bold text-yellow-400">C$ {budget}</p>
-                    </div>
-                    <div className="text-right">
-                        <h2 className="text-gray-400 text-xs uppercase tracking-wide">Escalados</h2>
-                        <p className={`text-2xl font-bold ${myTeam.length === 5 ? 'text-green-400' : 'text-white'}`}>
-                            {myTeam.length}/5
-                        </p>
-                    </div>
-                </div>
+                {existingTeam ? (
+                    <div className="text-center">
+                        <h2 className="text-gray-400 text-sm uppercase">Você está no comando do:</h2>
+                        <h1 className="text-2xl font-bold text-yellow-400 mb-2">{existingTeam.owner_name}</h1>
+                        <div className="inline-block bg-gray-800 px-4 py-1 rounded-full border border-gray-600 mb-4">
+                            Pontuação Total: <span className="text-white font-bold">{existingTeam.total_points}</span>
+                        </div>
 
-                {myTeam.length === 5 && (
-                    <div className="flex gap-2 animate-pulse-once">
-                        <input
-                            type="text"
-                            placeholder="Nome do seu Time..."
-                            value={ownerName}
-                            onChange={(e) => setOwnerName(e.target.value)}
-                            className="flex-1 bg-gray-800 border border-gray-600 rounded px-4 py-2 text-white focus:outline-none focus:border-yellow-400"
-                        />
                         <button
-                            onClick={handleSaveTeam}
-                            disabled={isSaving}
-                            className="bg-green-600 hover:bg-green-500 text-white px-6 py-2 rounded font-bold transition disabled:opacity-50"
+                            onClick={shareOnWhatsapp}
+                            className="block w-full md:w-auto mx-auto bg-green-500 hover:bg-green-600 text-black font-bold py-2 px-6 rounded-full transition flex items-center justify-center gap-2"
                         >
-                            {isSaving ? 'Salvando...' : 'CONFIRMAR'}
+                            📲 Compartilhar no Zap
                         </button>
+                    </div>
+                ) : (
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <h2 className="text-gray-400 text-xs uppercase">Patrimônio</h2>
+                            <p className="text-2xl font-bold text-yellow-400">C$ {budget}</p>
+                        </div>
+                        {myTeam.length === 5 && (
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    placeholder="Nome do Time..."
+                                    value={ownerName}
+                                    onChange={(e) => setOwnerName(e.target.value)}
+                                    className="w-32 md:w-48 bg-gray-800 border border-gray-600 rounded px-2 text-white"
+                                />
+                                <button
+                                    onClick={handleSaveTeam}
+                                    disabled={isSaving}
+                                    className="bg-green-600 text-white px-4 py-1 rounded font-bold text-sm"
+                                >
+                                    {isSaving ? '...' : 'SALVAR'}
+                                </button>
+                            </div>
+                        )}
+                        <div className="text-right">
+                            <h2 className="text-gray-400 text-xs uppercase">Escalados</h2>
+                            <p className="text-white font-bold">{myTeam.length}/5</p>
+                        </div>
                     </div>
                 )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {players.map((player) => {
-                    const isSelected = myTeam.find((p) => p.id === player.id);
+                    let isSelected = false;
+
+                    if (existingTeam) {
+                        const slots = [existingTeam.slot1, existingTeam.slot2, existingTeam.slot3, existingTeam.slot4, existingTeam.slot5];
+                        isSelected = slots.includes(player.id);
+                    } else {
+                        isSelected = !!myTeam.find((p) => p.id === player.id);
+                    }
 
                     return (
                         <div
                             key={player.id}
                             onClick={() => togglePlayer(player)}
                             className={`
-                cursor-pointer p-4 rounded-lg border transition relative select-none
+                p-4 rounded-lg border transition relative select-none
                 ${isSelected
                                     ? 'bg-green-900/30 border-green-500 ring-1 ring-green-500'
-                                    : 'bg-gray-800 border-gray-700 hover:border-gray-500'
+                                    : existingTeam ? 'opacity-50 grayscale' : 'bg-gray-800 border-gray-700 cursor-pointer hover:border-gray-500'
                                 }
               `}
                         >
                             <div className="flex justify-between items-start">
                                 <div>
                                     <h2 className="font-bold text-lg">{player.name}</h2>
-                                    <p className="text-sm text-gray-400">Preço: C$ {player.price}</p>
+                                    <p className="text-sm text-gray-400">C$ {player.price}</p>
                                 </div>
                                 {isSelected && (
                                     <span className="bg-green-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full">
-                                        ESCALADO
+                                        MEU TIME
                                     </span>
                                 )}
                             </div>
