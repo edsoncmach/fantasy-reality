@@ -45,9 +45,19 @@ export default async function RankingPage() {
                                 {getMedal(index)}
                             </div>
 
-                            <div className="col-span-7">
-                                <p className="font-bold text-lg text-white truncate">{team.owner_name}</p>
-                                <p className="text-xs text-gray-500">ID: {team.id}</p>
+                            <div className="col-span-7 flex items-center gap-3">
+
+                                {/* Avatar do Time (Gerado pelo nome do time) */}
+                                <img
+                                    src={`https://api.dicebear.com/7.x/identicon/svg?seed=${team.owner_name}`}
+                                    alt="Avatar"
+                                    className="w-10 h-10 rounded bg-gray-700"
+                                />
+
+                                <div className="overflow-hidden">
+                                    <p className="font-bold text-lg text-white truncate">{team.owner_name}</p>
+                                    <p className="text-xs text-gray-500">ID: {team.id}</p>
+                                </div>
                             </div>
 
                             <div className="col-span-3 text-right">

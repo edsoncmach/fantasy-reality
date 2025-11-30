@@ -184,15 +184,33 @@ export default function Marketplace({ players }: { players: Participant[] }) {
                                 }
               `}
                         >
-                            <div className="flex justify-between items-start">
+                            <div className="flex items-center gap-4">
+                                <div className="relative">
+                                    <img
+                                        // MÁGICA AQUI: Usamos o nome do jogador como 'semente' para gerar o desenho
+                                        src={`https://api.dicebear.com/7.x/adventurer/svg?seed=${player.name}&backgroundColor=b6e3f4,c0aede,d1d4f9`}
+                                        alt={player.name}
+                                        className={`
+      w-16 h-16 rounded-full object-cover border-2 bg-gray-700
+      ${isSelected ? 'border-green-400' : 'border-gray-600'}
+    `}
+                                    />
+
+                                    {isSelected && (
+                                        <div className="absolute -bottom-1 -right-1 bg-green-500 text-black text-[10px] p-1 rounded-full border border-gray-900">
+                                            ✅
+                                        </div>
+                                    )}
+                                </div>
+
                                 <div>
                                     <h2 className="font-bold text-lg">{player.name}</h2>
                                     <p className="text-sm text-gray-400">C$ {player.price}</p>
                                 </div>
                                 {isSelected && (
-                                    <span className="bg-green-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full">
-                                        MEU TIME
-                                    </span>
+                                    <div className="absolute top-2 right-2 bg-green-500 text-black text-[10px] font-bold px-2 py-1 rounded-full shadow-lg shadow-green-900/50">
+                                        ESCALADO
+                                    </div>
                                 )}
                             </div>
                         </div>
